@@ -75,6 +75,10 @@ class _MainNavigationState extends State<MainNavigation> {
     super.initState();
     _chargerHoraires();
     _startService();
+
+    // Recevoir les signaux du foreground service
+    FlutterForegroundTask.addTaskDataCallback(_onTaskData);
+
     _minuteTimer = Timer.periodic(
       const Duration(seconds: 15),
       (timer) => _verifierEtAppliquerModeSilencieux(),
@@ -84,8 +88,15 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
+  void _onTaskData(Object data) {
+    if (data is Map && data['action'] == 'check') {
+      _verifierEtAppliquerModeSilencieux();
+    }
+  }
+
   @override
   void dispose() {
+    FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
     _minuteTimer?.cancel();
     super.dispose();
   }
@@ -103,7 +114,6 @@ class _MainNavigationState extends State<MainNavigation> {
         horaires = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
       });
     }
-    // Charger aussi les préférences
     setState(() {
       isAppActive = prefs.getBool('isAppActive') ?? true;
       isDarkMode = prefs.getBool('isDarkMode') ?? false;
@@ -164,8 +174,6 @@ class _MainNavigationState extends State<MainNavigation> {
 
     try {
       if (doitEtreEnSilencieux && !_estActuellementEnSilence) {
-        // ── ENTRER dans l'intervalle ──────────────────────────────────────
-
         final String etat = await _volumeChannel.invokeMethod('getAudioState');
         _etatAudioAvantSilence = etat;
         await _volumeChannel.invokeMethod('setSilentMode', {'silent': true});
@@ -176,8 +184,6 @@ class _MainNavigationState extends State<MainNavigation> {
           Icons.volume_off,
         );
       } else if (!doitEtreEnSilencieux && _estActuellementEnSilence) {
-        // ── SORTIR de l'intervalle ────────────────────────────────────────
-
         await _volumeChannel.invokeMethod('restoreAudioState', {
           'previousState': _etatAudioAvantSilence ?? 'normal',
         });
@@ -188,11 +194,9 @@ class _MainNavigationState extends State<MainNavigation> {
           Colors.blueGrey,
           Icons.volume_up,
         );
-      } else {
-        
       }
     } catch (e) {
-      debugPrint("❌ Erreur volume : $e");
+      debugPrint("Erreur volume : $e");
     }
   }
 
@@ -306,6 +310,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
     final Color bgColor =
         isDarkMode ? const Color(0xFF121212) : const Color(0xFFF5F6F8);
     final Color cardColor = isDarkMode ? const Color(0xFF1E1E1E) : Colors.white;
@@ -326,7 +331,7 @@ class _MainNavigationState extends State<MainNavigation> {
         appBar: AppBar(
           backgroundColor: appBarColor,
           elevation: 0,
-          toolbarHeight: 90,
+          toolbarHeight: size.height * 0.1,
           centerTitle: true,
           iconTheme: const IconThemeData(color: Colors.white),
           title: Row(
@@ -338,14 +343,15 @@ class _MainNavigationState extends State<MainNavigation> {
                   color: Colors.white.withOpacity(.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.mosque, color: Colors.white, size: 34),
+                child: Icon(Icons.mosque,
+                    color: Colors.white, size: size.width < 360 ? 28 : 34),
               ),
               const SizedBox(width: 14),
               Text(
                 tr[currentLanguage]!['title_app']!,
                 style: GoogleFonts.poppins(
                   color: Colors.white,
-                  fontSize: 28,
+                  fontSize: size.width < 360 ? 22 : 28,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1,
                 ),
@@ -369,6 +375,7 @@ class _MainNavigationState extends State<MainNavigation> {
                             ? Icons.light_mode_rounded
                             : Icons.dark_mode_rounded,
                         color: Colors.white,
+                        size: size.width < 360 ? 20 : 24,
                       ),
                       onPressed: () {
                         setState(() => isDarkMode = !isDarkMode);
@@ -392,10 +399,10 @@ class _MainNavigationState extends State<MainNavigation> {
                       },
                       child: Text(
                         currentLanguage == 'FR' ? "العربية" : "FR",
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          fontSize: size.width < 360 ? 12 : 15,
                         ),
                       ),
                     ),
@@ -451,12 +458,14 @@ class _MainNavigationState extends State<MainNavigation> {
                           const Icon(Icons.info_outline,
                               color: Color(0xFF095D40)),
                           const SizedBox(width: 10),
-                          Text(
-                            tr[currentLanguage]!['about']!,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: textPrimaryColor,
+                          Expanded(
+                            child: Text(
+                              tr[currentLanguage]!['about']!,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: textPrimaryColor,
+                              ),
                             ),
                           ),
                         ],
@@ -472,7 +481,7 @@ class _MainNavigationState extends State<MainNavigation> {
                         ),
                       ),
                       const SizedBox(height: 30),
-                      Row(
+                      Wrap(
                         children: [
                           Text(
                             tr[currentLanguage]!['developed_by']!,
@@ -550,11 +559,11 @@ class _MainNavigationState extends State<MainNavigation> {
         // ── Body ─────────────────────────────────────────────────────────────
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(size.width * 0.04),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 15),
+                SizedBox(height: size.height * 0.01),
 
                 // Sous-titre
                 Text(
@@ -562,16 +571,16 @@ class _MainNavigationState extends State<MainNavigation> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 20,
+                    fontSize: size.width < 360 ? 16 : 18,
                     color: textPrimaryColor,
                   ),
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: size.height * 0.02),
 
-                // ── Bandeau silence actif ─────────────────────────────────────
+                // Bandeau silence actif
                 if (_estActuellementEnSilence)
                   Container(
-                    margin: const EdgeInsets.only(bottom: 16),
+                    margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(
@@ -599,9 +608,9 @@ class _MainNavigationState extends State<MainNavigation> {
                     ),
                   ),
 
-                // ── Master Switch ─────────────────────────────────────────────
+                // Master Switch
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: EdgeInsets.all(size.width * 0.04),
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(20),
@@ -622,13 +631,14 @@ class _MainNavigationState extends State<MainNavigation> {
                               "Master Switch",
                               style: GoogleFonts.poppins(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 18,
+                                fontSize: size.width < 360 ? 15 : 18,
                                 color: textPrimaryColor,
                               ),
                             ),
                             Text(
                               tr[currentLanguage]!['mode_auto']!,
-                              style: TextStyle(color: textSecondaryColor),
+                              style: TextStyle(
+                                  color: textSecondaryColor, fontSize: 13),
                             ),
                           ],
                         ),
@@ -654,9 +664,9 @@ class _MainNavigationState extends State<MainNavigation> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: size.height * 0.02),
 
-                // ── Liste des horaires ────────────────────────────────────────
+                // Liste des horaires
                 Expanded(
                   child: horaires.isEmpty
                       ? Center(
@@ -670,6 +680,7 @@ class _MainNavigationState extends State<MainNavigation> {
                                 tr[currentLanguage]!['no_data']!,
                                 style: TextStyle(
                                     color: textSecondaryColor, fontSize: 16),
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),
@@ -680,8 +691,6 @@ class _MainNavigationState extends State<MainNavigation> {
                           itemBuilder: (context, index) {
                             final item = horaires[index];
                             final bool isActive = item["isActive"] ?? true;
-
-                            // Vérifier si cet horaire est en cours
                             final maintenant = DateTime.now();
                             final heureActuelle =
                                 "${maintenant.hour.toString().padLeft(2, '0')}:${maintenant.minute.toString().padLeft(2, '0')}";
@@ -694,7 +703,8 @@ class _MainNavigationState extends State<MainNavigation> {
                             return Card(
                               color: cardColor,
                               elevation: enCours ? 12 : 4,
-                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              margin: EdgeInsets.symmetric(
+                                  vertical: size.height * 0.008),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(22),
                                 side: enCours
@@ -703,8 +713,10 @@ class _MainNavigationState extends State<MainNavigation> {
                                     : BorderSide.none,
                               ),
                               child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: size.width * 0.04,
+                                  vertical: size.height * 0.008,
+                                ),
                                 leading: CircleAvatar(
                                   backgroundColor: enCours
                                       ? const Color(0xFF095D40)
@@ -716,6 +728,7 @@ class _MainNavigationState extends State<MainNavigation> {
                                     color: enCours
                                         ? Colors.white
                                         : const Color(0xFF095D40),
+                                    size: 20,
                                   ),
                                 ),
                                 title: Row(
@@ -725,9 +738,10 @@ class _MainNavigationState extends State<MainNavigation> {
                                         item["title"]!,
                                         style: GoogleFonts.poppins(
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 18,
+                                          fontSize: size.width < 360 ? 15 : 18,
                                           color: textPrimaryColor,
                                         ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     if (enCours)
@@ -745,7 +759,7 @@ class _MainNavigationState extends State<MainNavigation> {
                                               : 'جارٍ الآن',
                                           style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 11,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -755,7 +769,7 @@ class _MainNavigationState extends State<MainNavigation> {
                                 subtitle: Text(
                                   "${item["start"]} — ${item["end"]}",
                                   style: TextStyle(
-                                      color: textSecondaryColor, fontSize: 14),
+                                      color: textSecondaryColor, fontSize: 13),
                                 ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -768,13 +782,14 @@ class _MainNavigationState extends State<MainNavigation> {
                                         color: isActive
                                             ? Colors.green
                                             : Colors.grey,
+                                        size: 22,
                                       ),
                                       onPressed: () =>
                                           _toggleHoraireActivation(index),
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.edit,
-                                          color: Colors.orange),
+                                          color: Colors.orange, size: 22),
                                       onPressed: () => Navigator.push(
                                         context,
                                         MaterialPageRoute(
@@ -798,7 +813,7 @@ class _MainNavigationState extends State<MainNavigation> {
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.delete,
-                                          color: Colors.red),
+                                          color: Colors.red, size: 22),
                                       onPressed: () =>
                                           _confirmerSuppression(index),
                                     ),
@@ -817,7 +832,6 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  // ── Dialog suppression ────────────────────────────────────────────────────
   void _confirmerSuppression(int index) {
     showDialog(
       context: context,

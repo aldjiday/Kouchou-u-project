@@ -327,6 +327,7 @@ class _FormulaireModifViewState extends State<FormulaireModifView> {
     required TimeOfDay heure,
     required VoidCallback onTap,
   }) {
+    final size = MediaQuery.of(context).size;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -361,7 +362,7 @@ class _FormulaireModifViewState extends State<FormulaireModifView> {
               _formatHeure(heure),
               style: GoogleFonts.poppins(
                 color: const Color(0xFF095D40),
-                fontSize: 26,
+                fontSize: size.width < 360 ? 20 : 24,
                 fontWeight: FontWeight.bold,
               ),
             ),
